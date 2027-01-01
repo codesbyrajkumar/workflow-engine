@@ -277,5 +277,6 @@ if [ "$VIOLATIONS" -ne 0 ]; then
   exit 1
 fi
 
+mkdir -p reports
 "$CLI" metrics --db-url "$DB_URL" > reports/reliability_report.json
 echo "=== Chaos Suite Complete: 0 invariant violations, reliability report saved to reports/reliability_report.json ==="
