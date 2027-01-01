@@ -1,0 +1,38 @@
+{
+  "name": "payment_settlement",
+  "version": 1,
+  "steps": [
+    {
+      "id": "validate_payment",
+      "activity": "validate_payment",
+      "max_attempts": 3,
+      "initial_backoff_ms": 250,
+      "max_backoff_ms": 5000,
+      "timeout_seconds": 30
+    },
+    {
+      "id": "reserve_funds",
+      "activity": "reserve_funds",
+      "max_attempts": 3,
+      "initial_backoff_ms": 250,
+      "max_backoff_ms": 5000,
+      "timeout_seconds": 30
+    },
+    {
+      "id": "settle_payment",
+      "activity": "settle_payment",
+      "max_attempts": 5,
+      "initial_backoff_ms": 500,
+      "max_backoff_ms": 10000,
+      "timeout_seconds": 30
+    },
+    {
+      "id": "generate_invoice",
+      "activity": "generate_invoice",
+      "max_attempts": 3,
+      "initial_backoff_ms": 250,
+      "max_backoff_ms": 5000,
+      "timeout_seconds": 30
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #0b1324;
+  color: #e2e8f0;
+  line-height: 1.5;
+}
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 2rem;
+  background: #111c36;
+  border-bottom: 1px solid #1e293b;
+}
+.subtitle { color: #94a3b8; font-size: 0.9rem; }
+.status-pill {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  background: #1e293b;
+  color: #38bdf8;
+}
+.container { max-width: 1200px; margin: 1.5rem auto; padding: 0 1rem; display: grid; gap: 1.25rem; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem; }
+.kpi-card {
+  background: #111c36;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  padding: 1rem;
+}
+.kpi-label { font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
+.kpi-value { font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem; color: #f8fafc; }
+.kpi-value.ok { color: #34d399; }
+.kpi-value.warn { color: #fbbf24; }
+.kpi-value.err { color: #f87171; }
+.panel {
+  background: #111c36;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  padding: 1rem;
+  overflow-x: auto;
+}
+.panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+button {
+  background: #2563eb;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+button:hover { background: #1d4ed8; }
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+th, td { text-align: left; padding: 0.55rem 0.65rem; border-bottom: 1px solid #1e293b; }
+th { color: #94a3b8; font-weight: 600; }
+code { font-family: ui-monospace, monospace; font-size: 0.82rem; color: #7dd3fc; }
+pre {
+  background: #0b1324;
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  padding: 0.75rem;
+  margin-bottom: 1rem;
+  overflow-x: auto;
+  font-size: 0.82rem;
+}

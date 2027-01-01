@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workflow Engine — Durable Execution Console</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Workflow Engine</h1>
+      <p class="subtitle">Execute. Persist. Recover.</p>
+    </div>
+    <div class="status-pill" id="health-pill">Checking...</div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid" id="kpi-grid"></section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Workflow Instances</h2>
+        <button id="refresh-btn">Refresh</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Workflow ID</th>
+            <th>Definition</th>
+            <th>Status</th>
+            <th>Events</th>
+            <th>Digest</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="workflows-body"></tbody>
+      </table>
+    </section>
+
+    <section class="panel" id="detail-panel" hidden>
+      <div class="panel-header">
+        <h2 id="detail-title">Workflow Detail</h2>
+        <button id="verify-replay-btn">Verify Deterministic Replay</button>
+      </div>
+      <pre id="replay-output"></pre>
+      <h3>Event History</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Seq</th>
+            <th>Type</th>
+            <th>Step</th>
+            <th>Attempt</th>
+            <th>Recorded At</th>
+          </tr>
+        </thead>
+        <tbody id="history-body"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

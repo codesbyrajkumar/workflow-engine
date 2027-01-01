@@ -1,0 +1,9 @@
+build/
+.env
+*.log
+*.tmp
+*.o
+*.a
+reports/*.csv
+reports/*.json
+.vscode/
