@@ -9,6 +9,8 @@ on:
 jobs:
   build-test-chaos:
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
 
     services:
       postgres:
@@ -26,8 +28,8 @@ jobs:
           --health-retries 10
 
     env:
-      WORKFLOW_DB_URL: postgresql://workflow_app:ci_password@127.0.0.1:5432/workflow_engine_test
-      WORKFLOW_TEST_DB_URL: postgresql://workflow_app:ci_password@127.0.0.1:5432/workflow_engine_test
+      WORKFLOW_DB_URL: postgresql://workflow_app:ci_password@postgres:5432/workflow_engine_test
+      WORKFLOW_TEST_DB_URL: postgresql://workflow_app:ci_password@postgres:5432/workflow_engine_test
 
     steps:
       - name: Checkout repository
@@ -35,10 +37,11 @@ jobs:
 
       - name: Install system dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build pkg-config postgresql-client \
-            libpqxx-dev libpq-dev nlohmann-json3-dev libcpp-httplib-dev
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            g++ cmake ninja-build pkg-config curl ca-certificates python3 \
+            postgresql-client libpqxx-dev libpq-dev \
+            nlohmann-json3-dev libcpp-httplib-dev
 
       - name: Configure and build (Debug)
         run: |
@@ -58,7 +61,7 @@ jobs:
 
       - name: Run Process-Level Chaos Suite (Scenarios A-I)
         run: |
-          cat <<'ENVFILE' > .env
+          cat <<ENVFILE > .env
           WORKFLOW_DB_URL=${WORKFLOW_DB_URL}
           WORKFLOW_TEST_DB_URL=${WORKFLOW_TEST_DB_URL}
           ENVFILE
