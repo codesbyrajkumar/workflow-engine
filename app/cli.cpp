@@ -208,7 +208,7 @@ int main(int argc, char** argv) {
                     "FROM workflow_tasks ORDER BY updated_at DESC LIMIT 100"
                 );
             } else {
-                rows = tx.exec(
+                rows = workflow::database::exec_query(tx, 
                     "SELECT task_id::text, workflow_id::text, step_id, status, attempt, max_attempts, fencing_token, lease_owner "
                     "FROM workflow_tasks WHERE workflow_id = $1::uuid ORDER BY created_at ASC",
                     pqxx::params{wf_id}

@@ -8,7 +8,7 @@ TaskQueue::TaskQueue(database::DatabaseConnection& db) : db_(db) {}
 
 void TaskQueue::register_worker(const std::string& worker_id, const std::string& hostname, int pid) {
     pqxx::work tx(db_.raw());
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "INSERT INTO workers (worker_id, hostname, pid, status, last_heartbeat_at, started_at) "
         "VALUES ($1, $2, $3, 'ACTIVE', NOW(), NOW()) "
         "ON CONFLICT (worker_id) DO UPDATE "
@@ -21,7 +21,7 @@ void TaskQueue::register_worker(const std::string& worker_id, const std::string&
 
 void TaskQueue::heartbeat_worker(const std::string& worker_id) {
     pqxx::work tx(db_.raw());
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "UPDATE workers SET status = 'ACTIVE', last_heartbeat_at = NOW() WHERE worker_id = $1",
         pqxx::params{worker_id}
     );
@@ -30,7 +30,7 @@ void TaskQueue::heartbeat_worker(const std::string& worker_id) {
 
 void TaskQueue::mark_worker_stopped(const std::string& worker_id) {
     pqxx::work tx(db_.raw());
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "UPDATE workers SET status = 'STOPPED', last_heartbeat_at = NOW() WHERE worker_id = $1",
         pqxx::params{worker_id}
     );
@@ -78,7 +78,7 @@ std::optional<ClaimedTask> TaskQueue::claim_next_task(
     task.max_backoff_ms = row[11].as<int>();
     task.fencing_token = row[12].as<int64_t>() + 1;
 
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "UPDATE workflow_tasks "
         "SET status = 'LEASED', "
         "attempt = $2, "
@@ -91,7 +91,7 @@ std::optional<ClaimedTask> TaskQueue::claim_next_task(
         pqxx::params{task.task_id, task.attempt, task.fencing_token, worker_id, lease_seconds}
     );
 
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "INSERT INTO activity_attempts "
         "(task_id, workflow_id, step_id, attempt, worker_id, fencing_token, status, started_at) "
         "VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, 'STARTED', NOW())",
@@ -116,7 +116,7 @@ std::optional<ClaimedTask> TaskQueue::claim_next_task(
         {{"worker_id", worker_id}, {"fencing_token", task.fencing_token}, {"task_id", task.task_id}}
     );
 
-    auto prev_rows = tx.exec(
+    auto prev_rows = workflow::database::exec_query(tx, 
         "SELECT step_id, output_json::text FROM activity_results "
         "WHERE workflow_id = $1::uuid ORDER BY committed_at ASC",
         pqxx::params{task.workflow_id}
@@ -136,7 +136,7 @@ bool TaskQueue::renew_task_lease(
     int lease_seconds
 ) {
     pqxx::work tx(db_.raw());
-    auto res = tx.exec(
+    auto res = workflow::database::exec_query(tx, 
         "UPDATE workflow_tasks "
         "SET status = 'RUNNING', "
         "lease_expires_at = NOW() + make_interval(secs => $4), "

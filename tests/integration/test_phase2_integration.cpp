@@ -49,7 +49,7 @@ int main() {
         workflow::events::EventStore store(db);
         {
             pqxx::work tx(db.raw());
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "INSERT INTO workflow_instances "
                 "(workflow_id, definition_name, definition_version, status, input_json, last_event_seq) "
                 "VALUES ($1::uuid, $2, $3, 'CREATED', $4::jsonb, 0)",
@@ -69,7 +69,7 @@ int main() {
             );
             require(s1 == 1 && s2 == 2 && s3 == 3, "Event sequence numbers must increment monotonically");
 
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "UPDATE workflow_instances SET status = 'RUNNING', updated_at = NOW() "
                 "WHERE workflow_id = $1::uuid",
                 pqxx::params{wf_id}
@@ -88,7 +88,7 @@ int main() {
 
         {
             pqxx::work tx(db.raw());
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "UPDATE workflow_instances SET state_digest = $2 WHERE workflow_id = $1::uuid",
                 pqxx::params{wf_id, replay_before.state_digest}
             );
@@ -100,7 +100,7 @@ int main() {
         require(replay_after.state_digest == replay_before.state_digest, "Replay digest must be invariant");
 
         pqxx::read_transaction verify_tx(db.raw());
-        auto effects = verify_tx.exec(
+        auto effects = workflow::database::exec_query(verify_tx, 
             "SELECT COUNT(*) FROM side_effects WHERE workflow_id = $1::uuid",
             pqxx::params{wf_id}
         );

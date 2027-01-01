@@ -211,7 +211,7 @@ ReplayResult ReplayEngine::replay_from_db(
     const std::string& workflow_id
 ) {
     pqxx::read_transaction tx(db.raw());
-    auto inst = tx.exec(
+    auto inst = workflow::database::exec_query(tx, 
         "SELECT definition_name, definition_version, status, input_json::text, "
         "last_event_seq, state_digest "
         "FROM workflow_instances WHERE workflow_id = $1::uuid",
@@ -228,7 +228,7 @@ ReplayResult ReplayEngine::replay_from_db(
     const int64_t persisted_seq = inst[0][4].as<int64_t>();
     const std::string persisted_digest = inst[0][5].as<std::string>();
 
-    auto def_row = tx.exec(
+    auto def_row = workflow::database::exec_query(tx, 
         "SELECT definition_json::text FROM workflow_definitions "
         "WHERE name = $1 AND version = $2",
         pqxx::params{def_name, def_version}

@@ -87,19 +87,19 @@ int main() {
         require(replay.state.completed_steps.size() == 4, "All 4 settlement steps must be completed");
 
         pqxx::read_transaction verify_tx(db.raw());
-        auto res_count = verify_tx.exec(
+        auto res_count = workflow::database::exec_query(verify_tx, 
             "SELECT COUNT(*) FROM fund_reservations WHERE workflow_id = $1::uuid",
             pqxx::params{wf_id}
         )[0][0].as<int64_t>();
-        auto set_count = verify_tx.exec(
+        auto set_count = workflow::database::exec_query(verify_tx, 
             "SELECT COUNT(*) FROM payment_settlements WHERE workflow_id = $1::uuid",
             pqxx::params{wf_id}
         )[0][0].as<int64_t>();
-        auto inv_count = verify_tx.exec(
+        auto inv_count = workflow::database::exec_query(verify_tx, 
             "SELECT COUNT(*) FROM invoices WHERE workflow_id = $1::uuid",
             pqxx::params{wf_id}
         )[0][0].as<int64_t>();
-        auto idem_count = verify_tx.exec(
+        auto idem_count = workflow::database::exec_query(verify_tx, 
             "SELECT COUNT(*) FROM idempotency_records WHERE workflow_id = $1::uuid",
             pqxx::params{wf_id}
         )[0][0].as<int64_t>();

@@ -138,7 +138,7 @@ core::WorkflowDefinition DefinitionRegistry::register_definition(const nlohmann:
     const std::string canonical_json = def.raw_json.dump();
 
     pqxx::work tx(db_.raw());
-    auto existing = tx.exec(
+    auto existing = workflow::database::exec_query(tx, 
         "SELECT definition_hash FROM workflow_definitions WHERE name = $1 AND version = $2",
         pqxx::params{def.name, def.version}
     );
@@ -154,7 +154,7 @@ core::WorkflowDefinition DefinitionRegistry::register_definition(const nlohmann:
         return def;
     }
 
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "INSERT INTO workflow_definitions (name, version, definition_json, definition_hash) "
         "VALUES ($1, $2, $3::jsonb, $4)",
         pqxx::params{def.name, def.version, canonical_json, def.definition_hash}
@@ -165,7 +165,7 @@ core::WorkflowDefinition DefinitionRegistry::register_definition(const nlohmann:
 
 core::WorkflowDefinition DefinitionRegistry::get_definition(const std::string& name, int version) {
     pqxx::read_transaction tx(db_.raw());
-    auto res = tx.exec(
+    auto res = workflow::database::exec_query(tx, 
         "SELECT definition_json::text, definition_hash "
         "FROM workflow_definitions WHERE name = $1 AND version = $2",
         pqxx::params{name, version}

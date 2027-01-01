@@ -131,7 +131,7 @@ void ApiServer::register_routes() {
             const std::string name = req.matches[1];
             database::DatabaseConnection db(options_.db_url);
             pqxx::read_transaction tx(db.raw());
-            auto rows = tx.exec(
+            auto rows = workflow::database::exec_query(tx, 
                 "SELECT name, version, definition_hash, definition_json::text, created_at::text "
                 "FROM workflow_definitions WHERE name = $1 ORDER BY version DESC",
                 pqxx::params{name}
@@ -230,7 +230,7 @@ void ApiServer::register_routes() {
             const std::string wf_id = req.matches[1];
             database::DatabaseConnection db(options_.db_url);
             pqxx::read_transaction tx(db.raw());
-            auto rows = tx.exec(
+            auto rows = workflow::database::exec_query(tx, 
                 "SELECT task_id::text, step_id, activity_type, status, attempt, max_attempts, "
                 "fencing_token, lease_owner, lease_expires_at::text, last_error, updated_at::text "
                 "FROM workflow_tasks WHERE workflow_id = $1::uuid ORDER BY created_at ASC",
@@ -352,7 +352,7 @@ void ApiServer::register_routes() {
             const std::string worker_id = req.matches[1];
             database::DatabaseConnection db(options_.db_url);
             pqxx::read_transaction tx(db.raw());
-            auto rows = tx.exec(
+            auto rows = workflow::database::exec_query(tx, 
                 "SELECT worker_id, hostname, pid, status, last_heartbeat_at::text, started_at::text "
                 "FROM workers WHERE worker_id = $1",
                 pqxx::params{worker_id}
@@ -410,7 +410,7 @@ void ApiServer::register_routes() {
             const std::string task_id = req.matches[1];
             database::DatabaseConnection db(options_.db_url);
             pqxx::read_transaction tx(db.raw());
-            auto rows = tx.exec(
+            auto rows = workflow::database::exec_query(tx, 
                 "SELECT task_id::text, workflow_id::text, step_id, activity_type, status, "
                 "attempt, max_attempts, fencing_token, lease_owner, last_error, updated_at::text "
                 "FROM workflow_tasks WHERE task_id = $1::uuid",

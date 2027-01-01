@@ -1,5 +1,7 @@
 #pragma once
 
+#include "workflow/database/query.hpp"
+
 #include <cstdint>
 #include <functional>
 #include <map>

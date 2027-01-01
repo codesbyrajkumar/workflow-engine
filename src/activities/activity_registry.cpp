@@ -62,7 +62,7 @@ void ActivityRegistry::register_defaults() {
                 {"amount_paise", amount_paise},
                 {"validated", true}
             };
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "INSERT INTO side_effects (workflow_id, task_id, effect_type, idempotency_key, payload) "
                 "VALUES ($1::uuid, $2::uuid, 'PAYMENT_VALIDATED', $3, $4::jsonb)",
                 pqxx::params{c.workflow_id, c.task_id, c.idempotency_key, payload.dump()}
@@ -90,7 +90,7 @@ void ActivityRegistry::register_defaults() {
                                         pqxx::work& tx,
                                         const ActivityContext& c
                                     ) {
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "INSERT INTO fund_reservations "
                 "(reservation_id, workflow_id, transaction_ref, account_id, amount_paise, idempotency_key) "
                 "VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6)",
@@ -101,7 +101,7 @@ void ActivityRegistry::register_defaults() {
                 {"transaction_ref", tx_ref},
                 {"amount_paise", amount_paise}
             };
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "INSERT INTO side_effects (workflow_id, task_id, effect_type, idempotency_key, payload) "
                 "VALUES ($1::uuid, $2::uuid, 'FUNDS_RESERVED', $3, $4::jsonb)",
                 pqxx::params{c.workflow_id, c.task_id, c.idempotency_key, payload.dump()}
@@ -129,7 +129,7 @@ void ActivityRegistry::register_defaults() {
                                         pqxx::work& tx,
                                         const ActivityContext& c
                                     ) {
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "INSERT INTO payment_settlements "
                 "(settlement_id, workflow_id, transaction_ref, account_id, amount_paise, idempotency_key) "
                 "VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6)",
@@ -140,7 +140,7 @@ void ActivityRegistry::register_defaults() {
                 {"transaction_ref", tx_ref},
                 {"amount_paise", amount_paise}
             };
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "INSERT INTO side_effects (workflow_id, task_id, effect_type, idempotency_key, payload) "
                 "VALUES ($1::uuid, $2::uuid, 'PAYMENT_SETTLED', $3, $4::jsonb)",
                 pqxx::params{c.workflow_id, c.task_id, c.idempotency_key, payload.dump()}
@@ -168,7 +168,7 @@ void ActivityRegistry::register_defaults() {
                                         pqxx::work& tx,
                                         const ActivityContext& c
                                     ) {
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "INSERT INTO invoices "
                 "(invoice_id, workflow_id, transaction_ref, invoice_number, amount_paise, idempotency_key) "
                 "VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6)",
@@ -180,7 +180,7 @@ void ActivityRegistry::register_defaults() {
                 {"transaction_ref", tx_ref},
                 {"amount_paise", amount_paise}
             };
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "INSERT INTO side_effects (workflow_id, task_id, effect_type, idempotency_key, payload) "
                 "VALUES ($1::uuid, $2::uuid, 'INVOICE_ISSUED', $3, $4::jsonb)",
                 pqxx::params{c.workflow_id, c.task_id, c.idempotency_key, payload.dump()}
@@ -195,7 +195,7 @@ void ActivityRegistry::register_defaults() {
         outcome.output = {{"audited", true}, {"step_id", ctx.step_id}};
         outcome.apply_side_effect = [](pqxx::work& tx, const ActivityContext& c) {
             const nlohmann::json payload = {{"step_id", c.step_id}, {"audited", true}};
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "INSERT INTO side_effects (workflow_id, task_id, effect_type, idempotency_key, payload) "
                 "VALUES ($1::uuid, $2::uuid, 'AUDIT_RECORD', $3, $4::jsonb)",
                 pqxx::params{c.workflow_id, c.task_id, c.idempotency_key, payload.dump()}

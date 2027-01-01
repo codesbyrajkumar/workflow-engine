@@ -1,5 +1,7 @@
 #pragma once
 
+#include "workflow/database/query.hpp"
+
 #include <memory>
 #include <pqxx/pqxx>
 #include <string>

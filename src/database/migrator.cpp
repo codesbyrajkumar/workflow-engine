@@ -35,7 +35,7 @@ void Migrator::ensure_migrations_table() {
 
 bool Migrator::is_applied(const std::string& version) {
     pqxx::read_transaction tx(db_.raw());
-    auto res = tx.exec(
+    auto res = workflow::database::exec_query(tx, 
         "SELECT 1 FROM schema_migrations WHERE version = $1",
         pqxx::params{version}
     );
@@ -68,7 +68,7 @@ MigrationSummary Migrator::apply_directory(const std::filesystem::path& migratio
         const std::string sql = read_file_contents(file);
         pqxx::work tx(db_.raw());
         tx.exec(sql);
-        tx.exec(
+        workflow::database::exec_query(tx, 
             "INSERT INTO schema_migrations (version) VALUES ($1)",
             pqxx::params{version}
         );

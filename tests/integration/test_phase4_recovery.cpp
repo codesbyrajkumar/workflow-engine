@@ -28,7 +28,7 @@ void require(bool condition, const std::string& message) {
 
 void expire_task_lease_now(workflow::database::DatabaseConnection& db, const std::string& task_id) {
     pqxx::work tx(db.raw());
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "UPDATE workflow_tasks "
         "SET lease_expires_at = NOW() - INTERVAL '5 seconds' "
         "WHERE task_id = $1::uuid",
@@ -39,7 +39,7 @@ void expire_task_lease_now(workflow::database::DatabaseConnection& db, const std
 
 void make_task_available_now(workflow::database::DatabaseConnection& db, const std::string& task_id) {
     pqxx::work tx(db.raw());
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "UPDATE workflow_tasks "
         "SET available_at = NOW() - INTERVAL '1 second' "
         "WHERE task_id = $1::uuid",
@@ -144,11 +144,11 @@ int main() {
 
             {
                 pqxx::read_transaction verify_tx(db.raw());
-                const auto effects_count = verify_tx.exec(
+                const auto effects_count = workflow::database::exec_query(verify_tx, 
                     "SELECT COUNT(*) FROM side_effects WHERE workflow_id = $1::uuid",
                     pqxx::params{wf_id}
                 )[0][0].as<int64_t>();
-                const auto stale_count = verify_tx.exec(
+                const auto stale_count = workflow::database::exec_query(verify_tx, 
                     "SELECT COUNT(*) FROM activity_attempts WHERE workflow_id = $1::uuid AND status = 'STALE_REJECTED'",
                     pqxx::params{wf_id}
                 )[0][0].as<int64_t>();
@@ -188,7 +188,7 @@ int main() {
 
             {
                 pqxx::read_transaction verify_tx(db.raw());
-                const auto dlq_count = verify_tx.exec(
+                const auto dlq_count = workflow::database::exec_query(verify_tx, 
                     "SELECT COUNT(*) FROM dead_letter_tasks WHERE workflow_id = $1::uuid",
                     pqxx::params{wf_id}
                 )[0][0].as<int64_t>();

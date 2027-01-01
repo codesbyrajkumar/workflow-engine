@@ -42,7 +42,7 @@ CommitStatus WorkerNode::commit_activity_success(
     events::EventStore store(db);
     pqxx::work tx(db.raw());
 
-    auto wf_row = tx.exec(
+    auto wf_row = workflow::database::exec_query(tx, 
         "SELECT definition_name, definition_version, status, input_json::text "
         "FROM workflow_instances WHERE workflow_id = $1::uuid FOR UPDATE",
         pqxx::params{task.workflow_id}
@@ -52,7 +52,7 @@ CommitStatus WorkerNode::commit_activity_success(
         return CommitStatus::WORKFLOW_NOT_RUNNING;
     }
 
-    auto task_row = tx.exec(
+    auto task_row = workflow::database::exec_query(tx, 
         "SELECT status, lease_owner, fencing_token, (lease_expires_at > NOW()) AS lease_valid "
         "FROM workflow_tasks WHERE task_id = $1::uuid FOR UPDATE",
         pqxx::params{task.task_id}
@@ -72,7 +72,7 @@ CommitStatus WorkerNode::commit_activity_success(
         !owner_matches ||
         db_token != task.fencing_token ||
         !lease_valid) {
-        tx.exec(
+        workflow::database::exec_query(tx, 
             "UPDATE activity_attempts SET status = 'STALE_REJECTED', "
             "error_message = 'Stale fencing token or expired lease', finished_at = NOW() "
             "WHERE task_id = $1::uuid AND attempt = $2 AND status IN ('STARTED', 'LEASE_EXPIRED')",
@@ -82,7 +82,7 @@ CommitStatus WorkerNode::commit_activity_success(
         return CommitStatus::STALE_FENCING_REJECTED;
     }
 
-    auto existing_idem = tx.exec(
+    auto existing_idem = workflow::database::exec_query(tx, 
         "SELECT 1 FROM idempotency_records WHERE idempotency_key = $1",
         pqxx::params{ctx.idempotency_key}
     );
@@ -97,7 +97,7 @@ CommitStatus WorkerNode::commit_activity_success(
 
     const std::string output_str = outcome.output.dump();
 
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "INSERT INTO activity_results "
         "(task_id, workflow_id, step_id, execution_index, fencing_token, output_json) "
         "VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::jsonb)",
@@ -111,7 +111,7 @@ CommitStatus WorkerNode::commit_activity_success(
         }
     );
 
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "INSERT INTO idempotency_records "
         "(idempotency_key, workflow_id, task_id, step_id, fencing_token, result_json) "
         "VALUES ($1, $2::uuid, $3::uuid, $4, $5, $6::jsonb)",
@@ -125,14 +125,14 @@ CommitStatus WorkerNode::commit_activity_success(
         }
     );
 
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "UPDATE workflow_tasks "
         "SET status = 'COMPLETED', lease_owner = NULL, lease_expires_at = NULL, updated_at = NOW() "
         "WHERE task_id = $1::uuid",
         pqxx::params{task.task_id}
     );
 
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "UPDATE activity_attempts "
         "SET status = 'COMPLETED', finished_at = NOW() "
         "WHERE task_id = $1::uuid AND attempt = $2",
@@ -153,7 +153,7 @@ CommitStatus WorkerNode::commit_activity_success(
     const int def_version = wf_row[0][1].as<int>();
     const nlohmann::json initial_input = nlohmann::json::parse(wf_row[0][3].as<std::string>());
 
-    auto def_row = tx.exec(
+    auto def_row = workflow::database::exec_query(tx, 
         "SELECT definition_json::text FROM workflow_definitions WHERE name = $1 AND version = $2",
         pqxx::params{def_name, def_version}
     );
@@ -173,7 +173,7 @@ CommitStatus WorkerNode::commit_activity_success(
         const auto& next_step = def.steps[static_cast<std::size_t>(current_idx + 1)];
         const std::string next_task_id = core::generate_uuid_v4();
 
-        tx.exec(
+        workflow::database::exec_query(tx, 
             "INSERT INTO workflow_tasks "
             "(task_id, workflow_id, step_id, execution_index, activity_type, input_json, status, "
             "attempt, max_attempts, initial_backoff_ms, max_backoff_ms, available_at) "
@@ -202,7 +202,7 @@ CommitStatus WorkerNode::commit_activity_success(
 
         const auto events = store.read_events_in_tx(tx, task.workflow_id);
         const auto replayed = replay::ReplayEngine::replay_pure(task.workflow_id, def, initial_input, events);
-        tx.exec(
+        workflow::database::exec_query(tx, 
             "UPDATE workflow_instances SET state_digest = $2, updated_at = NOW() WHERE workflow_id = $1::uuid",
             pqxx::params{task.workflow_id, replayed.state_digest}
         );
@@ -220,7 +220,7 @@ CommitStatus WorkerNode::commit_activity_success(
 
         const auto events = store.read_events_in_tx(tx, task.workflow_id);
         const auto replayed = replay::ReplayEngine::replay_pure(task.workflow_id, def, initial_input, events);
-        tx.exec(
+        workflow::database::exec_query(tx, 
             "UPDATE workflow_instances "
             "SET status = 'COMPLETED', result_json = $2::jsonb, state_digest = $3, updated_at = NOW() "
             "WHERE workflow_id = $1::uuid",
@@ -243,7 +243,7 @@ void WorkerNode::record_activity_failure(
     events::EventStore store(db);
     pqxx::work tx(db.raw());
 
-    auto wf_row = tx.exec(
+    auto wf_row = workflow::database::exec_query(tx, 
         "SELECT definition_name, definition_version, status, input_json::text "
         "FROM workflow_instances WHERE workflow_id = $1::uuid FOR UPDATE",
         pqxx::params{task.workflow_id}
@@ -253,7 +253,7 @@ void WorkerNode::record_activity_failure(
         return;
     }
 
-    auto task_row = tx.exec(
+    auto task_row = workflow::database::exec_query(tx, 
         "SELECT status, lease_owner, fencing_token "
         "FROM workflow_tasks WHERE task_id = $1::uuid FOR UPDATE",
         pqxx::params{task.task_id}
@@ -266,7 +266,7 @@ void WorkerNode::record_activity_failure(
         return;
     }
 
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "UPDATE activity_attempts SET status = 'FAILED', error_message = $3, finished_at = NOW() "
         "WHERE task_id = $1::uuid AND attempt = $2",
         pqxx::params{task.task_id, task.attempt, error_message}
@@ -285,7 +285,7 @@ void WorkerNode::record_activity_failure(
     const std::string def_name = wf_row[0][0].as<std::string>();
     const int def_version = wf_row[0][1].as<int>();
     const nlohmann::json initial_input = nlohmann::json::parse(wf_row[0][3].as<std::string>());
-    auto def_row = tx.exec(
+    auto def_row = workflow::database::exec_query(tx, 
         "SELECT definition_json::text FROM workflow_definitions WHERE name = $1 AND version = $2",
         pqxx::params{def_name, def_version}
     );
@@ -301,7 +301,7 @@ void WorkerNode::record_activity_failure(
         );
         const double backoff_secs = static_cast<double>(backoff_ms) / 1000.0;
 
-        tx.exec(
+        workflow::database::exec_query(tx, 
             "UPDATE workflow_tasks "
             "SET status = 'RETRY_SCHEDULED', lease_owner = NULL, lease_expires_at = NULL, "
             "last_error = $2, available_at = NOW() + make_interval(secs => $3), updated_at = NOW() "
@@ -321,13 +321,13 @@ void WorkerNode::record_activity_failure(
 
         const auto events = store.read_events_in_tx(tx, task.workflow_id);
         const auto replayed = replay::ReplayEngine::replay_pure(task.workflow_id, def, initial_input, events);
-        tx.exec(
+        workflow::database::exec_query(tx, 
             "UPDATE workflow_instances SET last_error = $2, state_digest = $3, updated_at = NOW() "
             "WHERE workflow_id = $1::uuid",
             pqxx::params{task.workflow_id, error_message, replayed.state_digest}
         );
     } else {
-        tx.exec(
+        workflow::database::exec_query(tx, 
             "UPDATE workflow_tasks "
             "SET status = 'DEAD_LETTERED', lease_owner = NULL, lease_expires_at = NULL, "
             "last_error = $2, updated_at = NOW() "
@@ -335,7 +335,7 @@ void WorkerNode::record_activity_failure(
             pqxx::params{task.task_id, error_message}
         );
 
-        tx.exec(
+        workflow::database::exec_query(tx, 
             "INSERT INTO dead_letter_tasks "
             "(task_id, workflow_id, step_id, activity_type, attempts, last_error, payload) "
             "VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::jsonb) "
@@ -363,7 +363,7 @@ void WorkerNode::record_activity_failure(
 
         const auto events = store.read_events_in_tx(tx, task.workflow_id);
         const auto replayed = replay::ReplayEngine::replay_pure(task.workflow_id, def, initial_input, events);
-        tx.exec(
+        workflow::database::exec_query(tx, 
             "UPDATE workflow_instances "
             "SET status = 'FAILED', last_error = $2, state_digest = $3, updated_at = NOW() "
             "WHERE workflow_id = $1::uuid",

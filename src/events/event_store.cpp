@@ -15,7 +15,7 @@ int64_t EventStore::append_event_in_tx(
     const std::optional<int>& attempt,
     const nlohmann::json& payload
 ) {
-    auto lock_res = tx.exec(
+    auto lock_res = workflow::database::exec_query(tx, 
         "SELECT last_event_seq FROM workflow_instances WHERE workflow_id = $1::uuid FOR UPDATE",
         pqxx::params{workflow_id}
     );
@@ -24,7 +24,7 @@ int64_t EventStore::append_event_in_tx(
     }
 
     const int64_t next_seq = lock_res[0][0].as<int64_t>() + 1;
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "INSERT INTO workflow_events "
         "(workflow_id, seq_no, event_type, definition_version, step_id, attempt, payload) "
         "VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::jsonb)",
@@ -39,7 +39,7 @@ int64_t EventStore::append_event_in_tx(
         }
     );
 
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "UPDATE workflow_instances "
         "SET last_event_seq = $2, updated_at = NOW() "
         "WHERE workflow_id = $1::uuid",
@@ -53,7 +53,7 @@ std::vector<core::WorkflowEvent> EventStore::read_events_in_tx(
     pqxx::transaction_base& tx,
     const std::string& workflow_id
 ) {
-    auto res = tx.exec(
+    auto res = workflow::database::exec_query(tx, 
         "SELECT event_id, workflow_id::text, seq_no, event_type, definition_version, "
         "step_id, attempt, payload::text, recorded_at::text "
         "FROM workflow_events "

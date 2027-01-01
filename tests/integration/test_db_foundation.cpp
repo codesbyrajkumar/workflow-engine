@@ -31,7 +31,7 @@ int main() {
         require(!second_run.skipped.empty(), "Second migration run must skip already applied migrations");
 
         pqxx::read_transaction tx(db.raw());
-        auto rows = tx.exec(
+        auto rows = workflow::database::exec_query(tx, 
             "SELECT table_name FROM information_schema.tables WHERE table_schema = $1",
             pqxx::params{"public"}
         );

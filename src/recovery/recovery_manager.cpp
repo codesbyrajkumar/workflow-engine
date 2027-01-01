@@ -51,14 +51,14 @@ RecoveryStats RecoveryManager::sweep_expired_leases(int batch_limit) {
         const std::string stale_owner = row[9].is_null() ? "" : row[9].as<std::string>();
         const int64_t stale_token = row[10].as<int64_t>();
 
-        auto wf_row = tx.exec(
+        auto wf_row = workflow::database::exec_query(tx, 
             "SELECT definition_name, definition_version, status, input_json::text "
             "FROM workflow_instances WHERE workflow_id = $1::uuid FOR UPDATE",
             pqxx::params{workflow_id}
         );
 
         if (wf_row.empty() || wf_row[0][2].as<std::string>() != "RUNNING") {
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "UPDATE workflow_tasks "
                 "SET status = 'CANCELLED', lease_owner = NULL, lease_expires_at = NULL, updated_at = NOW() "
                 "WHERE task_id = $1::uuid",
@@ -72,7 +72,7 @@ RecoveryStats RecoveryManager::sweep_expired_leases(int batch_limit) {
         const int def_version = wf_row[0][1].as<int>();
         const nlohmann::json initial_input = nlohmann::json::parse(wf_row[0][3].as<std::string>());
 
-        auto def_row = tx.exec(
+        auto def_row = workflow::database::exec_query(tx, 
             "SELECT definition_json::text FROM workflow_definitions WHERE name = $1 AND version = $2",
             pqxx::params{def_name, def_version}
         );
@@ -80,7 +80,7 @@ RecoveryStats RecoveryManager::sweep_expired_leases(int batch_limit) {
             nlohmann::json::parse(def_row[0][0].as<std::string>())
         );
 
-        tx.exec(
+        workflow::database::exec_query(tx, 
             "UPDATE activity_attempts "
             "SET status = 'LEASE_EXPIRED', error_message = 'Worker lease expired', finished_at = NOW() "
             "WHERE task_id = $1::uuid AND attempt = $2 AND status = 'STARTED'",
@@ -109,7 +109,7 @@ RecoveryStats RecoveryManager::sweep_expired_leases(int batch_limit) {
             );
             const double backoff_secs = static_cast<double>(backoff_ms) / 1000.0;
 
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "UPDATE workflow_tasks "
                 "SET status = 'RETRY_SCHEDULED', "
                 "lease_owner = NULL, "
@@ -133,7 +133,7 @@ RecoveryStats RecoveryManager::sweep_expired_leases(int batch_limit) {
 
             const auto events = store.read_events_in_tx(tx, workflow_id);
             const auto replayed = replay::ReplayEngine::replay_pure(workflow_id, def, initial_input, events);
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "UPDATE workflow_instances SET state_digest = $2, updated_at = NOW() "
                 "WHERE workflow_id = $1::uuid",
                 pqxx::params{workflow_id, replayed.state_digest}
@@ -143,7 +143,7 @@ RecoveryStats RecoveryManager::sweep_expired_leases(int batch_limit) {
         } else {
             const std::string err = "Attempts exhausted after worker lease expiration";
 
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "UPDATE workflow_tasks "
                 "SET status = 'DEAD_LETTERED', "
                 "lease_owner = NULL, "
@@ -154,7 +154,7 @@ RecoveryStats RecoveryManager::sweep_expired_leases(int batch_limit) {
                 pqxx::params{task_id, err}
             );
 
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "INSERT INTO dead_letter_tasks "
                 "(task_id, workflow_id, step_id, activity_type, attempts, last_error, payload) "
                 "VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::jsonb) "
@@ -174,7 +174,7 @@ RecoveryStats RecoveryManager::sweep_expired_leases(int batch_limit) {
 
             const auto events = store.read_events_in_tx(tx, workflow_id);
             const auto replayed = replay::ReplayEngine::replay_pure(workflow_id, def, initial_input, events);
-            tx.exec(
+            workflow::database::exec_query(tx, 
                 "UPDATE workflow_instances "
                 "SET status = 'FAILED', last_error = $2, state_digest = $3, updated_at = NOW() "
                 "WHERE workflow_id = $1::uuid",

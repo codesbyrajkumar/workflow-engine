@@ -31,7 +31,7 @@ std::string WorkflowOrchestrator::start_workflow(
     events::EventStore store(db_);
     pqxx::work tx(db_.raw());
 
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "INSERT INTO workflow_instances "
         "(workflow_id, definition_name, definition_version, status, input_json, last_event_seq) "
         "VALUES ($1::uuid, $2, $3, 'RUNNING', $4::jsonb, 0)",
@@ -58,7 +58,7 @@ std::string WorkflowOrchestrator::start_workflow(
         {{"activity", first_step.activity}, {"task_id", task_id}}
     );
 
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "INSERT INTO workflow_tasks "
         "(task_id, workflow_id, step_id, execution_index, activity_type, input_json, status, "
         "attempt, max_attempts, initial_backoff_ms, max_backoff_ms, available_at) "
@@ -77,7 +77,7 @@ std::string WorkflowOrchestrator::start_workflow(
 
     const auto events = store.read_events_in_tx(tx, workflow_id);
     const auto replayed = replay::ReplayEngine::replay_pure(workflow_id, def, input_json, events);
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "UPDATE workflow_instances SET state_digest = $2, updated_at = NOW() WHERE workflow_id = $1::uuid",
         pqxx::params{workflow_id, replayed.state_digest}
     );
@@ -88,7 +88,7 @@ std::string WorkflowOrchestrator::start_workflow(
 
 WorkflowInstanceSummary WorkflowOrchestrator::get_workflow(const std::string& workflow_id) {
     pqxx::read_transaction tx(db_.raw());
-    auto res = tx.exec(
+    auto res = workflow::database::exec_query(tx, 
         "SELECT workflow_id::text, definition_name, definition_version, status, "
         "input_json::text, result_json::text, last_error, last_event_seq, "
         "state_digest, created_at::text, updated_at::text "
@@ -121,7 +121,7 @@ WorkflowInstanceSummary WorkflowOrchestrator::get_workflow(const std::string& wo
 
 std::vector<WorkflowInstanceSummary> WorkflowOrchestrator::list_workflows(int limit) {
     pqxx::read_transaction tx(db_.raw());
-    auto res = tx.exec(
+    auto res = workflow::database::exec_query(tx, 
         "SELECT workflow_id::text, definition_name, definition_version, status, "
         "input_json::text, result_json::text, last_error, last_event_seq, "
         "state_digest, created_at::text, updated_at::text "
@@ -157,7 +157,7 @@ bool WorkflowOrchestrator::cancel_workflow(const std::string& workflow_id, const
     events::EventStore store(db_);
     pqxx::work tx(db_.raw());
 
-    auto row = tx.exec(
+    auto row = workflow::database::exec_query(tx, 
         "SELECT definition_name, definition_version, status, input_json::text "
         "FROM workflow_instances WHERE workflow_id = $1::uuid FOR UPDATE",
         pqxx::params{workflow_id}
@@ -176,7 +176,7 @@ bool WorkflowOrchestrator::cancel_workflow(const std::string& workflow_id, const
     const int def_version = row[0][1].as<int>();
     const nlohmann::json input_json = nlohmann::json::parse(row[0][3].as<std::string>());
 
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "UPDATE workflow_tasks "
         "SET status = 'CANCELLED', lease_owner = NULL, lease_expires_at = NULL, updated_at = NOW() "
         "WHERE workflow_id = $1::uuid AND status IN ('PENDING', 'RETRY_SCHEDULED')",
@@ -193,7 +193,7 @@ bool WorkflowOrchestrator::cancel_workflow(const std::string& workflow_id, const
         {{"reason", reason}}
     );
 
-    auto def_row = tx.exec(
+    auto def_row = workflow::database::exec_query(tx, 
         "SELECT definition_json::text FROM workflow_definitions WHERE name = $1 AND version = $2",
         pqxx::params{def_name, def_version}
     );
@@ -201,7 +201,7 @@ bool WorkflowOrchestrator::cancel_workflow(const std::string& workflow_id, const
     const auto events = store.read_events_in_tx(tx, workflow_id);
     const auto replayed = replay::ReplayEngine::replay_pure(workflow_id, def, input_json, events);
 
-    tx.exec(
+    workflow::database::exec_query(tx, 
         "UPDATE workflow_instances "
         "SET status = 'CANCELLED', last_error = $2, state_digest = $3, updated_at = NOW() "
         "WHERE workflow_id = $1::uuid",
